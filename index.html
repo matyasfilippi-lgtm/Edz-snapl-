@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Edzésnapló</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Edzésnapló">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#EFF0EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column. Header with three tabs (Edzés, Napló, Beállítás), cards per exercise, sticky sync bar on the Edzés tab.
+   Palette: graphite ink, warm-grey paper, safety-tape yellow for the hazard stripe, active controls and the sync button.
+   Type: Barlow Condensed for names and numbers, Barlow for text. */
+:root{
+  --bg:#EFF0EE; --surface:#FFFFFF; --ink:#15171A; --muted:#5C6166; --line:#D5D8D6;
+  --accent:#F2B705; --accent-ink:#15171A; --ok:#1B7A4B; --bad:#B3261E; --chip:#E6E8E5;
+  --f-display:'Barlow Condensed','Arial Narrow',Arial,sans-serif;
+  --f-body:'Barlow',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101214; --surface:#181B1E; --ink:#ECEEEF; --muted:#9AA1A6; --line:#2C3135;
+    --accent:#F2C230; --accent-ink:#15171A; --ok:#4CC38A; --bad:#FF8A80; --chip:#23282C; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; background:var(--bg)}
+body{
+  margin:0;
+  background:var(--bg); color:var(--ink); font:400 16px/1.4 var(--f-body);
+  padding-top:env(safe-area-inset-top, 0px);
+  padding-bottom:160px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color:transparent;
+}
+[hidden]{display:none!important}
+.wrap{max-width:640px; margin:0 auto}
+.tape{height:8px; margin:0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  background:repeating-linear-gradient(-45deg,var(--accent) 0 14px,var(--ink) 14px 28px)}
+header{padding-top:18px}
+h1{font:700 34px/1 var(--f-display); letter-spacing:.06em; text-transform:uppercase; margin:0 0 4px}
+h2.sec{font:700 22px/1.1 var(--f-display); letter-spacing:.04em; text-transform:uppercase; margin:18px 0 8px}
+.sub{color:var(--muted); font-size:14px; margin:0 0 14px}
+.seg{display:inline-flex; border:1.5px solid var(--ink); border-radius:6px; overflow:hidden}
+.seg button{font:700 20px/1 var(--f-display); letter-spacing:.05em; padding:10px 16px; background:transparent; color:var(--ink); border:0; cursor:pointer; min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink)}
+.seg button+button{border-left:1.5px solid var(--ink)}
+.tabs{margin-bottom:14px}
+.seg.tabs{display:flex}
+.tabs button{flex:1}
+#editDate{flex:1 1 160px}
+.nlabel{font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px}
+.controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px}
+input[type=date]{font:500 16px var(--f-body); color:var(--ink); background:var(--surface); border:1.5px solid var(--line); border-radius:6px; padding:9px 10px; min-height:44px}
+#list,#editList{display:flex; flex-direction:column; gap:12px; margin-top:8px}
+.card{background:var(--surface); border:1.5px solid var(--line); border-radius:8px; padding:14px 14px 12px; min-width:0}
+.card-head{display:flex; justify-content:space-between; gap:10px; align-items:flex-start}
+.name{font:700 24px/1.05 var(--f-display); letter-spacing:.02em; margin:0}
+.meta{font-size:13px; color:var(--muted); margin:3px 0 0}
+.badge{font:700 14px var(--f-display); letter-spacing:.04em; padding:4px 8px; border-radius:4px; background:var(--chip); white-space:nowrap}
+.badge.up{background:var(--ok); color:#fff}
+.badge.down{background:var(--chip); color:var(--bad)}
+.last{margin:10px 0 8px; font-size:14px; padding:8px 10px; background:var(--chip); border-radius:6px; font-variant-numeric:tabular-nums}
+.last b{font-weight:600}
+.sets{display:flex; flex-direction:column; gap:8px}
+.set{display:grid; grid-template-columns:26px minmax(0,1fr) 18px minmax(0,1fr) 48px; gap:8px; align-items:center}
+.set .n{font:700 20px var(--f-display); color:var(--muted); text-align:center}
+.set .x{color:var(--muted); text-align:center}
+.field{position:relative; min-width:0}
+.field input,.num{width:100%; font:600 22px var(--f-display); font-variant-numeric:tabular-nums; color:var(--ink); background:var(--bg); border:1.5px solid var(--line); border-radius:6px; padding:8px 34px 8px 10px; min-height:46px}
+.field input::placeholder{color:var(--muted); opacity:.6}
+.field i{position:absolute; right:9px; top:50%; transform:translateY(-50%); font:normal 500 12px var(--f-body); color:var(--muted); pointer-events:none}
+.field input.bad{border-color:var(--bad)}
+.bw{font:600 14px var(--f-body); color:var(--muted); background:var(--chip); border-radius:6px; min-height:46px; display:flex; align-items:center; justify-content:center}
+.chk{width:48px; height:46px; border-radius:6px; border:1.5px solid var(--ink); background:transparent; color:var(--ink); font:700 22px var(--f-display); cursor:pointer}
+.chk[aria-pressed="true"]{background:var(--ok); border-color:var(--ok); color:#fff}
+.chk:disabled{opacity:.75; cursor:default}
+.set.done .field input{border-color:var(--ok)}
+.card-foot{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px}
+.link{font:600 14px var(--f-body); background:none; border:0; color:var(--ink); text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:8px 4px; min-height:36px}
+.text{flex:1 1 180px; min-width:0; font:400 16px var(--f-body); color:var(--ink); background:var(--bg); border:1.5px solid var(--line); border-radius:6px; padding:8px 10px; min-height:40px}
+select.text{width:100%}
+.controls select.text{width:auto}
+details{margin-top:6px; font-size:14px}
+details summary{cursor:pointer; color:var(--muted); padding:6px 0}
+.alts{display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 6px}
+.chip{display:inline-flex; align-items:center; gap:2px; background:var(--chip); border:1.5px solid transparent; border-radius:999px; font:500 14px var(--f-body); color:var(--ink)}
+.chip button{font:inherit; color:inherit; background:none; border:0; padding:6px 10px; min-height:34px; cursor:pointer; border-radius:999px}
+.chip.on{background:var(--accent); color:var(--accent-ink); border-color:var(--ink)}
+.chip .rm{padding:6px 10px 6px 2px; color:var(--bad); font-weight:700}
+.addalt{display:flex; gap:8px; margin-top:4px}
+.add{margin-top:12px}
+.add select{width:100%; min-width:0; font:500 16px var(--f-body); color:var(--ink); background:var(--surface); border:1.5px dashed var(--muted); border-radius:6px; padding:10px; min-height:46px}
+.bar{position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1.5px solid var(--ink);
+  padding:10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))}
+.bar-in{max-width:640px; margin:0 auto; display:flex; flex-direction:column; gap:8px}
+.status{font-size:14px; min-height:20px; margin:0}
+.status.ok{color:var(--ok)} .status.err{color:var(--bad)}
+.bar-row{display:flex; gap:10px; align-items:center}
+.sync{flex:1; font:700 20px/1 var(--f-display); letter-spacing:.05em; text-transform:uppercase; background:var(--accent); color:var(--accent-ink); border:1.5px solid var(--ink); border-radius:6px; padding:14px 12px; min-height:50px; cursor:pointer}
+.sync:disabled{opacity:.45; cursor:not-allowed}
+.ghost{font:600 14px var(--f-body); color:var(--ink); background:transparent; border:1.5px solid var(--line); border-radius:6px; padding:10px 12px; min-height:44px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center}
+.ghost.danger{color:var(--bad); border-color:var(--bad)}
+.ghost.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--ink)}
+.ghost:disabled{opacity:.45; cursor:not-allowed}
+.erow{display:grid; gap:8px}
+.egrid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+.egrid label,.edetail label{display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); min-width:0}
+.egrid .num{padding:8px 10px}
+.edetail{display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:8px}
+.eact{display:flex; gap:8px; flex-wrap:wrap}
+.dirty{border-color:var(--accent)}
+.form{display:flex; flex-direction:column; gap:12px}
+.form label{display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted)}
+.form .text{width:100%; flex:none}
+.help{font-size:14px; color:var(--muted)}
+.help ol{padding-left:20px; margin:6px 0}
+.help code{background:var(--chip); padding:1px 5px; border-radius:4px; font-size:13px}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+@media (max-width:380px){ .set{grid-template-columns:20px minmax(0,1fr) 12px minmax(0,1fr) 44px; gap:6px} .chk{width:44px} .seg button{padding:10px 10px} }
+@media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
+</style>
+</head>
+<body>
+
+<div class="tape"></div>
+<div class="wrap">
+  <header>
+    <h1>Edzésnapló</h1>
+    <p class="sub">Szettek rögzítése, korábbi napló szerkesztése, Google Táblába mentve.</p>
+    <div class="seg tabs" role="group" aria-label="Nézet">
+      <button type="button" id="tabLog" aria-pressed="true">Edzés</button>
+      <button type="button" id="tabEdit" aria-pressed="false">Napló</button>
+      <button type="button" id="tabSet" aria-pressed="false">Beállítás</button>
+    </div>
+  </header>
+
+  <main id="viewLog">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Edzésnap">
+        <button type="button" id="dayA" aria-pressed="true">A nap</button>
+        <button type="button" id="dayB" aria-pressed="false">B nap</button>
+      </div>
+      <input type="date" id="date" aria-label="Edzés dátuma">
+    </div>
+    <div id="list"></div>
+    <div class="add"><select id="addSel" aria-label="Gyakorlat hozzáadása"></select></div>
+  </main>
+
+  <main id="viewEdit" hidden>
+    <div class="controls">
+      <select id="editDate" class="text" aria-label="Dátum"></select>
+      <button type="button" class="ghost" id="reloadBtn">Frissítés</button>
+      <a class="ghost" id="sheetLink" target="_blank" rel="noopener" href="#" hidden>Tábla</a>
+    </div>
+    <p class="status" id="editStatus" role="status" aria-live="polite"></p>
+    <div id="editList"></div>
+  </main>
+
+  <main id="viewSet" hidden>
+    <h2 class="sec">Kapcsolat a Google Táblával</h2>
+    <div class="form card">
+      <label>Web app URL (Apps Script)
+        <input type="url" id="cfgUrl" class="text" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Kulcs (TOKEN)
+        <input type="password" id="cfgToken" class="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <div class="eact">
+        <button type="button" class="ghost primary" id="cfgSave">Mentés és teszt</button>
+      </div>
+      <p class="status" id="cfgStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="help">
+      <p>Egyszeri beállítás, a táblád saját szkriptjén keresztül:</p>
+      <ol>
+        <li>Nyisd meg az Edzésnapló táblát → <b>Bővítmények → Apps Script</b>, és másold be a <code>Code.gs</code> tartalmát.</li>
+        <li><b>Projektbeállítások → Szkripttulajdonságok</b>: <code>TOKEN</code> = egy hosszú, véletlen jelszó.</li>
+        <li><b>Telepítés → Új telepítés → Webalkalmazás</b>; végrehajtás: <i>Én</i>, hozzáférés: <i>Bárki</i>.</li>
+        <li>A kapott <code>/exec</code> végű URL-t és a kulcsot írd be fent.</li>
+      </ol>
+      <p>Telepítés iPhone-ra: Safari → Megosztás → <b>Főképernyőhöz adás</b>.</p>
+    </div>
+  </main>
+</div>
+
+<div class="bar" id="syncBar">
+  <div class="bar-in">
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="bar-row">
+      <button type="button" class="sync" id="syncBtn" disabled>Naplózás a táblába</button>
+      <button type="button" class="ghost" id="newBtn" hidden>Új edzés</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var KEY = 'edzesnaplo.v2', CFG_KEY = 'edzesnaplo.cfg', CACHE_KEY = 'edzesnaplo.cache';
+
+  var EX = [
+    {n:'Chest press', d:'A', g:'Mell', t:'3 × 10-12', alt:['Ferde mellnyomó gép','Kábeles mellnyomás','Fekvőtámasz']},
+    {n:'Dip', d:'A', g:'Mell, tricepsz', t:'3 × 6-8', bw:true, alt:['Dip gép','Padon tricepsz-dip','Szűk fekvőtámasz']},
+    {n:'Vállnyomó gép', d:'A', g:'Váll', t:'3 × 10-12', alt:['Kábeles vállnyomás','Oldalemelés gépen','Smith gép vállnyomás']},
+    {n:'Pec fly gép', d:'A', g:'Mell', t:'3 × 10-12', alt:['Kábeles keresztezés','Egykezes kábeles fly']},
+    {n:'Tricepsz kábeles letolás', d:'A', g:'Tricepsz', t:'3 × 10-12', alt:['Egykezes kábeles tricepsz','Tricepsz gép','Fej feletti kábeles nyújtás']},
+    {n:'Leg press', d:'A', g:'Comb', t:'3 × 10-12', alt:['Hack guggolás gép','Smith gép guggolás','Kitörés Smith gépen']},
+    {n:'Leg extension', d:'A', g:'Comb eleje', t:'3 × 12-15', alt:['Egylábas leg extension']},
+    {n:'Leg curl', d:'A', g:'Comb hátulja', t:'3 × 10-12', alt:['Fekvő és ülő leg curl váltogatva','Egylábas leg curl']},
+    {n:'Húzódzkodás', d:'B', g:'Hát', t:'3 × 4-6', bw:true, alt:['Asszisztált húzódzkodás gép','Negatív húzódzkodás','Széles fogású lat pulldown']},
+    {n:'Pulley evezés', d:'B', g:'Hát', t:'3 × 8-10', alt:['Gépes evezés','Egykezes kábeles evezés','Kötéllel evezés']},
+    {n:'Lat pulldown', d:'B', g:'Hát', t:'3 × 8-10', alt:['Keskeny fogású pulldown','Egykezes kábeles pulldown','Egyenes karos pulldown']},
+    {n:'Upper back gép', d:'B', g:'Hátsó váll, felső hát', t:'3 × 9-12', alt:['Reverse pec deck','Kábeles face pull','Kábeles hátsóvállemelés']},
+    {n:'Bicepsz gép', d:'B', g:'Bicepsz', t:'3 × 10-12', alt:['Kábeles bicepsz hajlítás','Preacher curl gép','Egykezes kábeles bicepsz']},
+    {n:'Glute drive', d:'B', g:'Farizom', t:'3 × 8-10', alt:['Hip thrust gép','Kábeles farizom-hátralendítés','Smith gép glute bridge']},
+    {n:'Vádliemelés gép', d:'B', g:'Vádli', t:'3 × 10-15', alt:['Ülő vádliemelés','Vádliemelés leg press gépen','Vádliemelés lépcsőn']},
+    {n:'Abductor', d:'B', g:'Külső comb', t:'3 × 12-15', alt:['Kábeles csípőtávolítás','Oldalfekvő lábemelés gumiszalaggal']}
+  ];
+  function info(name){ for (var i=0;i<EX.length;i++) if (EX[i].n===name) return EX[i]; return null; }
+
+  function pad(n){ return (n<10?'0':'')+n; }
+  function today(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  var MONTHS=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
+  function niceDate(iso){ var m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso); return m ? MONTHS[+m[2]-1]+' '+(+m[3])+'.' : iso; }
+  function isDate(s){ return /^\d{4}-\d\d-\d\d$/.test(s); }
+  function num(v){ var x=parseFloat(String(v).replace(',','.')); return isFinite(x)?x:NaN; }
+  function fmt(x){ return String(Math.round(x*100)/100).replace('.',','); }
+  function load(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+  function store(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+
+  var S = {day:'A', date:today(), drafts:{}, alts:{}};
+  var saved = load(KEY);
+  if (saved && saved.drafts) {
+    S = Object.assign(S, saved);
+    var pending = false;
+    Object.keys(S.drafts).forEach(function(k){ (S.drafts[k]||[]).forEach(function(e){ e.sets.forEach(function(s){ if (s.done && !s.logged) pending = true; }); }); });
+    if (!pending) S.date = today();
+  }
+  function save(){ store(KEY, S); }
+
+  // ---------- Kapcsolat az Apps Script backenddel ----------
+  var CFG = load(CFG_KEY) || {};
+  function configured(){ return !!(CFG.url && CFG.token); }
+  function api(action, data){
+    if (!configured()) return Promise.reject({code:'not_configured'});
+    var body = JSON.stringify(Object.assign({action:action, token:CFG.token}, data||{}));
+    // text/plain body = "simple" CORS request, no preflight; Apps Script answers via a CORS-enabled redirect.
+    return fetch(CFG.url, {method:'POST', body:body, redirect:'follow'}).then(function(r){
+      if (!r.ok) throw {code:'http', message:'HTTP '+r.status};
+      return r.json().catch(function(){ throw {code:'bad_response'}; });
+    }, function(){
+      throw {code: navigator.onLine === false ? 'offline' : 'network'};
+    }).then(function(j){
+      if (!j || !j.ok) throw {code:(j && j.code) || 'tool_error', message:j && j.error};
+      return j;
+    });
+  }
+
+  var syncing = false, lastRows = null;
+  var last = {};          // name -> {date, sets:[{kg,reps}]}
+  var logRows = [];       // [{r, v:[date,nap,name,szett,kg,reps,megj]}]
+  var sheetAlts = null;   // name -> [alts] from Gyakorlatok
+  var sheetUrl = '';
+  var openAlt = {}, editAlt = {};
+  var editDate = '';
+
+  function getAlts(name){
+    if (sheetAlts && sheetAlts[name] && sheetAlts[name].length) return sheetAlts[name];
+    if (S.alts && S.alts[name]) return S.alts[name];
+    if (sheetAlts && sheetAlts[name]) return sheetAlts[name];
+    var i = info(name); return i ? i.alt.slice() : [];
+  }
+  function blank(){ return {kg:'', reps:'', done:false, logged:false}; }
+  function draft(){
+    if (!S.drafts[S.day]) {
+      S.drafts[S.day] = EX.filter(function(e){return e.d===S.day;}).map(function(e){ return {name:e.n, note:'', sets:[blank(),blank(),blank()]}; });
+    }
+    return S.drafts[S.day];
+  }
+  function usedName(item){ return item.use || item.name; }
+  function isBw(item){ var i = info(item.name); return !!(i && i.bw && !item.use); }
+
+  function h(tag, attrs){
+    var e = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function(k){
+      var v = attrs[k];
+      if (k==='class') e.className = v;
+      else if (k==='value') e.value = v;
+      else if (k.indexOf('on')===0) e.addEventListener(k.slice(2), v);
+      else if (v===true) e.setAttribute(k,'');
+      else if (v!==false && v!=null) e.setAttribute(k, v);
+    });
+    for (var i=2;i<arguments.length;i++){
+      var c = arguments[i];
+      if (c==null || c===false) continue;
+      if (Array.isArray(c)) { c.forEach(function(x){ if (x!=null && x!==false) e.append(x.nodeType?x:document.createTextNode(x)); }); }
+      else e.append(c.nodeType?c:document.createTextNode(c));
+    }
+    return e;
+  }
+  function $(id){ return document.getElementById(id); }
+  function setStatus(id, msg, kind){ var el=$(id); el.textContent = msg; el.className = 'status' + (kind ? ' '+kind : ''); }
+
+  function errMsg(err, what){
+    var c = err && err.code;
+    if (c === 'not_configured') return 'Még nincs beállítva a tábla kapcsolat (Beállítás fül).';
+    if (c === 'bad_token') return 'Hibás kulcs. Ellenőrizd a Beállítás fülön.';
+    if (c === 'no_token') return 'A szkriptben nincs TOKEN beállítva (Projektbeállítások → Szkripttulajdonságok).';
+    if (c === 'offline') return 'Nincs internet. A szettek megmaradnak ezen a telefonon, naplózd őket később.';
+    if (c === 'bad_response' || c === 'http') return 'A szkript nem válaszolt jól. Ellenőrizd az URL-t, és hogy a telepítés hozzáférése „Bárki”.';
+    if (c === 'tool_error') return 'A tábla visszautasította a műveletet: ' + ((err && err.message) || 'ismeretlen hiba');
+    if (c === 'network') return 'Hálózati hiba: nem biztos, hogy megtörtént a ' + what + '. Nézd meg a táblát, mielőtt újra próbálod.';
+    return 'A ' + what + ' nem sikerült.';
+  }
+
+  // ---------- Edzés nézet ----------
+  function lastText(name, bw){
+    var l = last[name];
+    if (!l || !l.sets.length) return null;
+    var s = l.sets, txt;
+    if (bw) txt = s.map(function(x){return x.reps;}).join(' / ') + ' ism.';
+    else {
+      var same = s.every(function(x){return x.kg===s[0].kg;});
+      txt = same ? fmt(s[0].kg)+' kg · '+s.map(function(x){return x.reps;}).join(' / ')+' ism.'
+                 : s.map(function(x){return fmt(x.kg)+'×'+x.reps;}).join(', ');
+    }
+    return {date:niceDate(l.date), txt:txt};
+  }
+  function vol(sets, bw){ return sets.reduce(function(a,s){ return a + (bw ? s.reps : s.kg*s.reps); }, 0); }
+  function badge(item){
+    var nm = usedName(item), bw = isBw(item), l = last[nm];
+    var cur = item.sets.filter(function(s){return s.done;}).map(function(s){return {kg:num(s.kg)||0, reps:num(s.reps)||0};});
+    if (!l || !cur.length || cur.length < l.sets.length) return null;
+    var b = vol(l.sets,bw); if (!b) return null;
+    var d = Math.round((vol(cur,bw)-b)/b*100);
+    return h('span', {class:'badge '+(d>=0?'up':'down')}, (d>=0?'+':'')+d+'%');
+  }
+  function anyLoggedIn(item){ return item.sets.some(function(s){return s.logged;}); }
+
+  function altBlock(item){
+    var base = item.name, alts = getAlts(base);
+    var editing = !!editAlt[base];
+    var chips = h('div', {class:'alts'});
+    chips.append(h('span', {class:'chip'+(!item.use?' on':'')}, h('button', {type:'button', 'aria-pressed':String(!item.use), onclick:function(){ pick(item, null); }}, 'Terv: '+base)));
+    alts.forEach(function(a, ai){
+      var chip = h('span', {class:'chip'+(item.use===a?' on':'')}, h('button', {type:'button', 'aria-pressed':String(item.use===a), onclick:function(){ pick(item, a); }}, a));
+      if (editing) chip.append(h('button', {type:'button', class:'rm', 'aria-label':a+' törlése', onclick:function(){
+        var n = alts.slice(); n.splice(ai,1);
+        if (item.use===a) item.use = null;
+        saveAlts(base, n);
+      }}, '×'));
+      chips.append(chip);
+    });
+    var det = h('details', {}, h('summary', {}, item.use ? 'Alternatíva: '+item.use : 'Alternatívák'), chips);
+    if (openAlt[base]) det.open = true;
+    det.addEventListener('toggle', function(){ openAlt[base] = det.open; });
+    var tools = h('div', {class:'card-foot'});
+    tools.append(h('button', {type:'button', class:'link', onclick:function(){ editAlt[base] = !editAlt[base]; openAlt[base] = true; render(); }}, editing ? 'Szerkesztés kész' : 'Alternatívák szerkesztése'));
+    det.append(tools);
+    if (editing) {
+      var inp = h('input', {type:'text', class:'text', placeholder:'Új alternatíva neve', 'aria-label':'Új alternatíva neve '+base});
+      var add = function(){
+        var v = inp.value.replace(/;/g,' ').replace(/\s+/g,' ').trim();
+        if (!v) return;
+        if (alts.some(function(a){return a.toLowerCase()===v.toLowerCase();}) || v.toLowerCase()===base.toLowerCase()) { setStatus('status','Ez a név már szerepel ennél a gyakorlatnál.','err'); return; }
+        saveAlts(base, alts.concat([v]));
+      };
+      inp.addEventListener('keydown', function(ev){ if (ev.key==='Enter') { ev.preventDefault(); add(); } });
+      det.append(h('div', {class:'addalt'}, inp, h('button', {type:'button', class:'ghost primary', onclick:add}, 'Hozzáad')));
+    }
+    return det;
+  }
+  function pick(item, name){
+    if (anyLoggedIn(item)) { setStatus('status','Már naplózott szettek mellett nem lehet gyakorlatot cserélni. Az Új edzés gombbal kezdhetsz tiszta lapot, vagy javíts a Napló fülön.','err'); return; }
+    item.use = name; save(); render();
+  }
+  function saveAlts(base, arr){
+    S.alts[base] = arr; if (sheetAlts) sheetAlts[base] = arr; save(); render();
+    if (!configured()) { setStatus('status','Az alternatívák csak ezen a telefonon mentődtek, a táblába nem.', 'err'); return; }
+    api('setAlts', {name:base, text:arr.join('; ')}).then(function(){
+      setStatus('status','Alternatívák mentve a táblába.','ok');
+    }).catch(function(err){ setStatus('status', errMsg(err,'mentés') + ' A változás ezen a telefonon megvan.', 'err'); });
+  }
+
+  function render(){
+    var list = $('list'); list.textContent = '';
+    var d = draft();
+    d.forEach(function(item, idx){
+      var base = info(item.name) || {n:item.name, g:'', t:'', alt:[], bw:false};
+      var nm = usedName(item), bw = isBw(item);
+      var lt = lastText(nm, bw);
+      var hasDone = item.sets.some(function(s){return s.done;});
+      var card = h('section', {class:'card'});
+      card.append(h('div', {class:'card-head'},
+        h('div', {}, h('h2', {class:'name'}, nm), h('p', {class:'meta'}, item.use ? 'Terv helyett · '+item.name : [base.g, base.t].filter(Boolean).join(' · '))),
+        badge(item)
+      ));
+      card.append(h('div', {class:'last'}, lt ? ['Utoljára (', lt.date, '): ', h('b', {}, lt.txt)] : (configured() ? 'Még nincs korábbi adat ehhez a gyakorlathoz.' : 'Korábbi adatok: állítsd be a tábla kapcsolatot.')));
+      var sets = h('div', {class:'sets'});
+      item.sets.forEach(function(s, si){
+        var l = last[nm];
+        var ls = l && l.sets.length ? l.sets[Math.min(si, l.sets.length-1)] : null;
+        var kgIn = h('input', {type:'text', inputmode:'decimal', 'aria-label':nm+', '+(si+1)+'. szett súly', placeholder: ls?fmt(ls.kg):'', value: s.kg, disabled: s.logged});
+        var repIn = h('input', {type:'text', inputmode:'numeric', 'aria-label':nm+', '+(si+1)+'. szett ismétlés', placeholder: ls?String(ls.reps):'', value: s.reps, disabled: s.logged});
+        kgIn.addEventListener('input', function(){ s.kg = kgIn.value; kgIn.classList.remove('bad'); save(); });
+        repIn.addEventListener('input', function(){ s.reps = repIn.value; repIn.classList.remove('bad'); save(); });
+        var chk = h('button', {type:'button', class:'chk', 'aria-pressed':String(!!s.done), 'aria-label':(si+1)+'. szett kész', disabled: s.logged, onclick:function(){
+          if (s.done) { s.done = false; save(); render(); return; }
+          var kg = bw ? 0 : num(s.kg !== '' ? s.kg : (kgIn.placeholder || ''));
+          var rp = num(s.reps !== '' ? s.reps : (repIn.placeholder || ''));
+          var ok = true;
+          if (!(kg >= 0)) { kgIn.classList.add('bad'); ok = false; }
+          if (!(rp > 0)) { repIn.classList.add('bad'); ok = false; }
+          if (!ok) { setStatus('status','Írd be a súlyt és az ismétlést, mielőtt késznek jelölöd a szettet.','err'); return; }
+          s.kg = bw ? '0' : fmt(kg); s.reps = String(Math.round(rp)); s.done = true;
+          setStatus('status','','');
+          save(); render();
+        }}, '✓');
+        sets.append(h('div', {class:'set'+(s.done?' done':'')},
+          h('span', {class:'n'}, String(si+1)),
+          bw ? h('div', {class:'bw'}, 'testsúly') : h('div', {class:'field'}, kgIn, h('i', {}, 'kg')),
+          h('span', {class:'x'}, '×'),
+          h('div', {class:'field'}, repIn, h('i', {}, 'ism')),
+          chk));
+      });
+      card.append(sets);
+      var foot = h('div', {class:'card-foot'});
+      foot.append(h('button', {type:'button', class:'link', onclick:function(){ item.sets.push(blank()); save(); render(); }}, '+ szett'));
+      if (item.sets.length > 1 && item.sets.some(function(s){return !s.logged;})) foot.append(h('button', {type:'button', class:'link', onclick:function(){
+        for (var i=item.sets.length-1;i>=0;i--) if (!item.sets[i].logged) { item.sets.splice(i,1); break; }
+        save(); render(); }}, '− szett'));
+      if (!hasDone) foot.append(h('button', {type:'button', class:'link', onclick:function(){ d.splice(idx,1); save(); render(); }}, 'Kihagyom'));
+      var note = h('input', {type:'text', class:'text', placeholder:'Megjegyzés (opcionális)', value:item.note||'', 'aria-label':nm+' megjegyzés'});
+      note.addEventListener('input', function(){ item.note = note.value; save(); });
+      foot.append(note);
+      card.append(foot);
+      card.append(altBlock(item));
+      list.append(card);
+    });
+    if (!d.length) list.append(h('p', {class:'meta'}, 'Nincs gyakorlat a listán. Adj hozzá egyet lent.'));
+    renderAdd(); updateBar();
+  }
+  function renderAdd(){
+    var sel = $('addSel'), have = {};
+    draft().forEach(function(i){ have[i.name]=1; });
+    sel.textContent = '';
+    sel.append(h('option', {value:''}, '+ Gyakorlat hozzáadása'));
+    EX.forEach(function(e){ if (!have[e.n]) sel.append(h('option', {value:e.n}, e.n + ' (' + e.d + ' nap)')); });
+  }
+
+  function pendingRows(){
+    var rows = [];
+    draft().forEach(function(item){
+      var nm = usedName(item), bw = isBw(item), n = 0, first = true;
+      item.sets.forEach(function(s){
+        if (!s.done) return;
+        n++;
+        if (s.logged) return;
+        var kg = bw ? 0 : num(s.kg), rp = num(s.reps);
+        rows.push({ref:s, row:[S.date, S.day, nm, n, kg, rp, first ? (item.note||'') : '']});
+        first = false;
+      });
+    });
+    return rows;
+  }
+  function anyLogged(){ return draft().some(anyLoggedIn); }
+  function updateBar(){
+    var rows = pendingRows(), b = $('syncBtn');
+    b.textContent = rows.length ? 'Naplózás a táblába (' + rows.length + ' szett)' : 'Naplózás a táblába';
+    b.disabled = syncing || !rows.length || !configured();
+    $('newBtn').hidden = !anyLogged();
+  }
+
+  function sync(){
+    var rows = pendingRows();
+    if (!rows.length || !configured() || syncing) return;
+    syncing = true; lastRows = rows; updateBar();
+    setStatus('status','Naplózás folyamatban…','');
+    api('append', {rows: rows.map(function(r){ return r.row; })}).then(function(){
+      rows.forEach(function(r){ r.ref.logged = true; });
+      save(); syncing = false;
+      setStatus('status', rows.length + ' szett bekerült a táblába (' + niceDate(S.date) + ', ' + S.day + ' nap).', 'ok');
+      render();
+      return loadAll();
+    }).catch(function(err){
+      syncing = false;
+      setStatus('status', errMsg(err,'naplózás'), 'err');
+      updateBar();
+      var cp = h('button', {type:'button', class:'link', onclick:function(){
+        var t = (lastRows||[]).map(function(r){ return r.row.join('\t'); }).join('\n');
+        (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ cp.textContent='Másolva'; }).catch(function(){ cp.textContent='A másolás nem sikerült'; });
+      }}, 'Sorok másolása');
+      $('status').append(' ', cp);
+    });
+  }
+
+  // ---------- Napló betöltése ----------
+  function applyData(data){
+    var by = {}, rows = [];
+    (data.log || []).forEach(function(r, i){
+      if (!r || r.length < 6 || !isDate(String(r[0]))) return;
+      var v = [String(r[0]), r[1]||'', r[2]||'', r[3], r[4], r[5], r[6]||''];
+      rows.push({r:i+2, v:v});
+      var kg = num(r[4]), rp = num(r[5]);
+      if (!(kg >= 0) || !(rp > 0)) return;
+      var name = r[2];
+      if (!by[name] || v[0] > by[name].date) by[name] = {date:v[0], sets:[]};
+      if (v[0] === by[name].date) by[name].sets.push({kg:kg, reps:Math.round(rp), n:num(r[3])||0});
+    });
+    Object.keys(by).forEach(function(k){ by[k].sets.sort(function(a,b){return a.n-b.n;}); });
+    last = by; logRows = rows;
+    if (data.alts) sheetAlts = data.alts;
+    if (data.url) { sheetUrl = data.url; $('sheetLink').href = sheetUrl; $('sheetLink').hidden = false; }
+  }
+  function loadAll(){
+    if (!configured()) return Promise.resolve();
+    return api('load').then(function(j){
+      var data = {log:j.log, alts:j.alts, url:j.url};
+      store(CACHE_KEY, data);
+      applyData(data);
+      autoPick();
+      render(); renderEdit();
+    });
+  }
+  // If the newest log entry for a plan slot used an alternative, preselect that alternative.
+  function autoPick(){
+    Object.keys(S.drafts).forEach(function(day){
+      (S.drafts[day]||[]).forEach(function(item){
+        if (item.use !== undefined || item.sets.some(function(s){return s.done;})) return;
+        var bestName = item.name, bestDate = last[item.name] ? last[item.name].date : '';
+        getAlts(item.name).forEach(function(a){ if (last[a] && last[a].date > bestDate) { bestDate = last[a].date; bestName = a; } });
+        if (bestName !== item.name) item.use = bestName;
+      });
+    });
+    save();
+  }
+  function startLoad(){
+    return loadAll().catch(function(err){
+      setStatus('status', 'A friss adatok most nem tölthetők be (a legutóbb mentettek látszanak). ' + errMsg(err,'betöltés'), 'err');
+      render();
+    });
+  }
+
+  // ---------- Napló szerkesztése ----------
+  function allNames(extra){
+    var out = [], seen = {};
+    function add(n){ if (n && !seen[n]) { seen[n]=1; out.push(n); } }
+    EX.forEach(function(e){ add(e.n); });
+    EX.forEach(function(e){ getAlts(e.n).forEach(add); });
+    logRows.forEach(function(x){ add(x.v[2]); });
+    add(extra);
+    return out;
+  }
+  function renderEdit(){
+    var dates = []; logRows.forEach(function(x){ if (dates.indexOf(x.v[0])<0) dates.push(x.v[0]); });
+    dates.sort().reverse();
+    if (!editDate || dates.indexOf(editDate)<0) editDate = dates[0] || '';
+    var sel = $('editDate'); sel.textContent = '';
+    if (!dates.length) sel.append(h('option', {value:''}, configured() ? 'Még nincs naplózott edzés' : 'Előbb állítsd be a kapcsolatot'));
+    dates.forEach(function(dt){
+      var cnt = logRows.filter(function(x){return x.v[0]===dt;}).length;
+      sel.append(h('option', {value:dt, selected: dt===editDate}, niceDate(dt) + ' · ' + cnt + ' szett'));
+    });
+    var box = $('editList'); box.textContent = '';
+    logRows.filter(function(x){return x.v[0]===editDate;}).forEach(function(x){ box.append(editRow(x)); });
+  }
+  function editRow(x){
+    var orig = x.v.slice(), cur = x.v.slice();
+    var card = h('section', {class:'card'});
+    var save_ = h('button', {type:'button', class:'ghost primary', disabled:true}, 'Mentés');
+    var del = h('button', {type:'button', class:'ghost danger'}, 'Sor törlése');
+    function dirty(){
+      var d = false; for (var i=0;i<7;i++) if (String(cur[i])!==String(orig[i])) d = true;
+      save_.disabled = !d; card.classList.toggle('dirty', d);
+    }
+    function bind(el, i){ el.addEventListener('input', function(){ cur[i] = el.value; dirty(); }); el.addEventListener('change', function(){ cur[i] = el.value; dirty(); }); return el; }
+    var nameSel = h('select', {class:'text', 'aria-label':'Gyakorlat'}, allNames(cur[2]).map(function(n){ return h('option', {value:n, selected:n===cur[2]}, n); }));
+    bind(nameSel, 2);
+    var szett = bind(h('input', {type:'text', inputmode:'numeric', class:'num', value:cur[3]}), 3);
+    var kg = bind(h('input', {type:'text', inputmode:'decimal', class:'num', value:cur[4]}), 4);
+    var rp = bind(h('input', {type:'text', inputmode:'numeric', class:'num', value:cur[5]}), 5);
+    var dt = bind(h('input', {type:'date', value:cur[0]}), 0);
+    var nap = bind(h('select', {class:'text'}, ['A','B'].map(function(n){ return h('option', {value:n, selected:n===cur[1]}, n+' nap'); })), 1);
+    var note = bind(h('input', {type:'text', class:'text', value:cur[6], placeholder:'Megjegyzés'}), 6);
+    card.append(h('div', {class:'erow'},
+      nameSel,
+      h('div', {class:'egrid'}, h('label', {}, 'Szett', szett), h('label', {}, 'Súly (kg)', kg), h('label', {}, 'Ismétlés', rp)),
+      h('div', {class:'edetail'}, h('label', {}, 'Dátum', dt), h('label', {}, 'Nap', nap)),
+      h('label', {class:'nlabel'}, 'Megjegyzés', note),
+      h('div', {class:'eact'}, save_, del)));
+    save_.addEventListener('click', function(){
+      var d = String(cur[0]), s = num(cur[3]), k = num(cur[4]), r = num(cur[5]);
+      if (!isDate(d) || !(s>=1) || !(k>=0) || !(r>=1)) { setStatus('editStatus','Ellenőrizd a dátumot, a szettet, a súlyt és az ismétlést.','err'); return; }
+      save_.disabled = true;
+      setStatus('editStatus','Mentés…','');
+      api('update', {r:x.r, values:[d, cur[1], cur[2], Math.round(s), k, Math.round(r), cur[6]||'']}).then(function(){
+        setStatus('editStatus','A sor frissítve (' + x.r + '. sor a táblában).','ok');
+        if (d !== editDate) editDate = d;
+        return loadAll();
+      }).catch(function(err){ setStatus('editStatus', errMsg(err,'mentés'), 'err'); dirty(); });
+    });
+    var armed = null;
+    del.addEventListener('click', function(){
+      if (!armed) {
+        del.textContent = 'Biztosan törlöd?';
+        armed = setTimeout(function(){ armed = null; del.textContent = 'Sor törlése'; }, 4000);
+        return;
+      }
+      clearTimeout(armed); armed = null; del.disabled = true;
+      setStatus('editStatus','Törlés…','');
+      api('update', {r:x.r, values:['','','','','','','']}).then(function(){
+        setStatus('editStatus','A sor törölve. Az üres sor a táblában marad, a számolt oszlopok ettől nem sérülnek.','ok');
+        return loadAll();
+      }).catch(function(err){ del.disabled = false; del.textContent = 'Sor törlése'; setStatus('editStatus', errMsg(err,'törlés'), 'err'); });
+    });
+    return card;
+  }
+
+  // ---------- Beállítás ----------
+  $('cfgUrl').value = CFG.url || '';
+  $('cfgToken').value = CFG.token || '';
+  $('cfgSave').addEventListener('click', function(){
+    var url = $('cfgUrl').value.trim(), token = $('cfgToken').value.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { setStatus('cfgStatus','Az URL-nek https://script.google.com/… címnek kell lennie (a telepítés /exec végű címe).','err'); return; }
+    if (!token) { setStatus('cfgStatus','Add meg a kulcsot.','err'); return; }
+    CFG = {url:url, token:token}; store(CFG_KEY, CFG);
+    setStatus('cfgStatus','Kapcsolat tesztelése…','');
+    api('ping').then(function(j){
+      setStatus('cfgStatus','Kapcsolódva: ' + (j.title || 'tábla') + '.','ok');
+      updateBar();
+      return startLoad();
+    }).catch(function(err){ setStatus('cfgStatus', errMsg(err,'kapcsolódás'), 'err'); updateBar(); });
+  });
+
+  // ---------- bekötés ----------
+  function showTab(t){
+    $('tabLog').setAttribute('aria-pressed', String(t==='log'));
+    $('tabEdit').setAttribute('aria-pressed', String(t==='edit'));
+    $('tabSet').setAttribute('aria-pressed', String(t==='set'));
+    $('viewLog').hidden = t!=='log'; $('viewEdit').hidden = t!=='edit'; $('viewSet').hidden = t!=='set';
+    $('syncBar').hidden = t!=='log';
+    if (t==='edit') renderEdit();
+    window.scrollTo(0,0);
+  }
+  $('tabLog').addEventListener('click', function(){ showTab('log'); });
+  $('tabEdit').addEventListener('click', function(){ showTab('edit'); });
+  $('tabSet').addEventListener('click', function(){ showTab('set'); });
+  $('reloadBtn').addEventListener('click', function(){ setStatus('editStatus','Frissítés…',''); loadAll().then(function(){ setStatus('editStatus','',''); }).catch(function(err){ setStatus('editStatus', errMsg(err,'betöltés'), 'err'); }); });
+  $('editDate').addEventListener('change', function(ev){ editDate = ev.target.value; renderEdit(); });
+
+  var dateEl = $('date');
+  dateEl.value = S.date;
+  dateEl.addEventListener('change', function(){ if (dateEl.value) { S.date = dateEl.value; save(); updateBar(); } });
+  function setDay(d){
+    S.day = d; save();
+    $('dayA').setAttribute('aria-pressed', String(d==='A'));
+    $('dayB').setAttribute('aria-pressed', String(d==='B'));
+    render();
+  }
+  $('dayA').addEventListener('click', function(){ setDay('A'); });
+  $('dayB').addEventListener('click', function(){ setDay('B'); });
+  $('addSel').addEventListener('change', function(ev){
+    var v = ev.target.value; if (!v) return;
+    draft().push({name:v, note:'', sets:[blank(),blank(),blank()]}); save(); render();
+  });
+  $('syncBtn').addEventListener('click', sync);
+  $('newBtn').addEventListener('click', function(){ S.drafts[S.day] = null; save(); setStatus('status','',''); render(); autoPick(); render(); });
+
+  $('dayA').setAttribute('aria-pressed', String(S.day==='A'));
+  $('dayB').setAttribute('aria-pressed', String(S.day==='B'));
+
+  var cached = load(CACHE_KEY);
+  if (cached) applyData(cached);
+  render();
+
+  if (!configured()) {
+    showTab('set');
+    setStatus('cfgStatus','Első indítás: add meg a táblád Apps Script címét és kulcsát.','');
+  } else {
+    startLoad();
+  }
+  // Refresh "last time" data when the app comes back to the foreground.
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && configured() && !syncing) loadAll().catch(function(){}); });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
